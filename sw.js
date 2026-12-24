@@ -8,8 +8,13 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
-    .then(names => Promise.all(names.filter(name => name.startsWith('play-island-') && name !== CACHE).map(name => caches.delete(name))))
-    .then(() => self.clients.claim()));
+    .then(async names => {
+      await Promise.all(names.filter(name => name.startsWith('play-island-') && name !== CACHE).map(name => caches.delete(name)));
+      await self.clients.claim();
+      // The first version cannot refresh itself, so move its open pages to this one.
+      if (names.includes('play-island-c59dba271ca5'))
+        for (const page of await self.clients.matchAll({type: 'window'})) page.navigate(page.url).catch(() => {});
+    }));
 });
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
