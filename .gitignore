@@ -1,4 +1,7 @@
 build.py
+make_ride.py
+ride.*
+ride_voice/
 .DS_Store
 .claude/
 __pycache__/

@@ -1,5 +1,5 @@
 // Keeps Play Island on the device so it opens without internet.
-const CACHE = 'play-island-c59dba271ca5';
+const CACHE = 'play-island-bad72164ff05';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE)
