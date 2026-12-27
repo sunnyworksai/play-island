@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#88ddf6">
   <link rel="icon" href="data:,">
-  <title>Play Island · 1.10.1 · Playful Matilda</title>
+  <title>Play Island · 1.10.2 · Playful Matilda</title>
   <style>
     #island-party #familyOnly .greetingActions{flex-wrap:wrap} #island-party #familyOnly #apaState{font-size:14px} #island-party #familyOnly #otherVoice{margin-top:12px} #island-party #familyOnly #otherVoice summary{padding:10px 0;cursor:pointer} #island-party #familyOnly #apaRemove{background:#fff6e7;color:#773334}
     html,body { margin:0; background:#86d8ed; overscroll-behavior:none }
@@ -6327,7 +6327,7 @@ function settingContent(){
  $('review').querySelector('summary').textContent=local(['English & Filipino lines','Mga linya sa Ingles at Filipino']);
  $('review').querySelector('p').textContent=local(['The glow marks what to touch. Tap the yellow arrow to hear the instruction again.','Pakinggan ang Gabay. Pindutin ang dilaw na palaso para ulitin.']);
  show('voiceChoice',false);set('checkStatus',audioResult==='failed'?t.tryAgain:'');
- show('offline',true);set('offline',local(['Play Island 1.10.1 · Playful Matilda · Web','Play Island 1.10.1 · Playful Matilda · Web']));
+ show('offline',true);set('offline',local(['Play Island 1.10.2 · Playful Matilda · Web','Play Island 1.10.2 · Playful Matilda · Web']));
  // The island's language, device and part-word controls belong to the full game.
  for(const id of ['languageTitle','modeTitle','ideasTitle','ideas','voiceNote','checkStatus','checkSound'])show(id,!preview);
  for(const id of ['languageTitle','modeTitle'])$(id).nextElementSibling.hidden=preview;
@@ -6561,14 +6561,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   if (location.protocol!=='file:' && 'serviceWorker' in navigator) {
     const note=document.getElementById('cache-note');
     // New versions arrive on their own: at once if nobody is playing, otherwise after a break.
-    let hadVersion=!!navigator.serviceWorker.controller,newer=false,leftAt=0;
+    // Refresh only when the saved copy is a different version, and once per app session at most.
+    const build='1.10.2',mark='play-island:refreshed';
+    let newer=false,leftAt=0;
+    const refresh=()=>{
+      try{if(sessionStorage.getItem(mark))return;sessionStorage.setItem(mark,build)}catch{return}
+      location.reload();
+    };
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      if(!hadVersion){hadVersion=true;return}
-      newer=true;if(!playing)location.reload();
+      const worker=navigator.serviceWorker.controller;if(!worker)return;
+      const line=new MessageChannel();
+      line.port1.onmessage=event=>{
+        if(typeof event.data!=='string'||event.data===build)return;
+        newer=true;if(!playing)refresh();
+      };
+      worker.postMessage('play-island-version',[line.port2]);
     });
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){leftAt=Date.now();return}
-      if(newer&&leftAt&&Date.now()-leftAt>300000){location.reload();return}
+      if(newer&&leftAt&&Date.now()-leftAt>300000){refresh();return}
       navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});
     });
     navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
