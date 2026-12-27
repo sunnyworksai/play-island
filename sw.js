@@ -1,23 +1,21 @@
-// Keeps Play Island on the device so it opens without internet.
-const CACHE = 'play-island-bad72164ff05';
-const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(FILES.map(file => new Request(file, {cache: 'reload'}))))
-    .then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys()
-    .then(async names => {
-      await Promise.all(names.filter(name => name.startsWith('play-island-') && name !== CACHE).map(name => caches.delete(name)));
-      await self.clients.claim();
-      // The first version cannot refresh itself, so move its open pages to this one.
-      if (names.includes('play-island-c59dba271ca5'))
-        for (const page of await self.clients.matchAll({type: 'window'})) page.navigate(page.url).catch(() => {});
-    }));
-});
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
-  const wanted = event.request.mode === 'navigate' ? './' : event.request;
-  event.respondWith(caches.open(CACHE).then(cache => cache.match(wanted)).then(saved => saved || fetch(event.request)));
+// The preview is local. Keep this cache confined to the scope which installed it.
+const PREFIX='play-island-private:'+self.registration.scope+':';
+const CACHE=PREFIX+'de04077ebb07';
+const FILES=['index.html','manifest.webmanifest','icon-180.png','icon-512.png'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const c=await caches.open(CACHE);
+ await c.addAll(FILES.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})));
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);
+ await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+ const req=event.request;
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
+ const url=new URL(req.url);url.hash='';url.search='';
+ if(url.href===self.registration.scope)url.pathname+='index.html';
+ if(!FILES.some(f=>new URL(f,self.registration.scope).href===url.href))return;
+ event.respondWith(caches.open(CACHE).then(c=>c.match(url.href)).then(hit=>hit||fetch(req)));
 });
