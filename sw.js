@@ -1,6 +1,6 @@
 // The preview is local. Keep this cache confined to the scope which installed it.
 const PREFIX='play-island-private:'+self.registration.scope+':';
-const CACHE=PREFIX+'de04077ebb07';
+const CACHE=PREFIX+'98d63aece21f';
 const FILES=['index.html','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(CACHE);
@@ -8,7 +8,8 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);
+ // Also clear the saved copies of Play Island versions before 1.10.
+ for(const name of await caches.keys())if((name.startsWith(PREFIX)&&name!==CACHE)||/^play-island-[0-9a-f]{12}$/.test(name))await caches.delete(name);
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
