@@ -2,15 +2,15 @@
 <html lang="fil">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; font-src data:; media-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#88ddf6">
   <link rel="icon" href="data:,">
-  <title>Play Island · 1.12 · Playful Matilda</title>
+  <title>Play Island · 1.13 · voice by elevenlabs.io</title>
   <style>
     #island-party #familyOnly .greetingActions{flex-wrap:wrap} #island-party #familyOnly #apaState{font-size:14px} #island-party #familyOnly #otherVoice{margin-top:12px} #island-party #familyOnly #otherVoice summary{padding:10px 0;cursor:pointer} #island-party #familyOnly #apaRemove{background:#fff6e7;color:#773334}
-    html,body { margin:0; background:#86d8ed; overscroll-behavior:none }
+    html,body { margin:0; background:#86d8ed; overscroll-behavior:none; touch-action:pan-x pan-y }
     #island-party { width:100%; height:100vh; height:100dvh; min-height:320px }
     #island-party button:focus-visible { outline:4px solid #253185; outline-offset:2px }
   </style>
@@ -73,6 +73,15 @@
     #web-install svg { width:1.1em; height:1.1em; vertical-align:-.16em }
     #web-install button { min-height:52px; padding:10px 26px; border:0; border-radius:26px; color:#fff; background:#17678a;
       font:inherit; font-size:20px }
+    @media (max-height:430px) {
+      #web-install { padding:8px 16px }
+      #web-install > div { max-width:700px; padding:12px 22px; border-radius:24px }
+      #web-install img { float:left; width:64px; height:64px; margin:0 16px 0 0; border-radius:15px }
+      #web-install h1 { margin:0 0 4px; font-size:21px; text-align:left }
+      #web-install ol { margin:0 0 8px 84px; font-size:17px; line-height:1.25 }
+      #web-install li { margin:0 0 4px }
+      #web-install button { min-height:44px; padding:6px 24px; font-size:18px }
+    }
   </style>
 <style>
 /* Private version 1.3. One opening scene for the standalone and installed copies. */
@@ -1475,7 +1484,7 @@
         <p id="checkStatus" role="status"></p>
         <p id="voiceNote">The voice is Matilda, an AI voice from ElevenLabs (elevenlabs.io). Apa’s message is a real family recording. No ads. Nothing is sent from this device.</p>
       </details>
-      <p id="offline" role="status">Play Island 1.12 · Playful Matilda · Web</p>
+      <p id="offline" role="status">Play Island 1.13 · voice by elevenlabs.io · Web</p>
     </div>
  </dialog>
 </div>
@@ -5394,7 +5403,7 @@ const trip=(()=>{
    label('tripSay',local(['Hear again','Ulitin']));label('tripNext',local(['Next stop','Susunod']));
    $('tripAgain').querySelector('span').textContent=words().again;$('tripMap').querySelector('span').textContent=words().map;
    show('tripEnd',state==='end');show('tripNext',state!=='end');
-   if(!$('tripJeep').firstChild)$('tripJeep').innerHTML=poster(artwork.jeep,'0 0 400 288');
+   if(!$('tripJeep').firstChild)$('tripJeep').innerHTML=poster(artwork.jeep.replace(/(\bid="|\bhref="#|url\(#)([\w-]+)/g,(_,where,name)=>where+'trip-'+name),'0 0 400 288');
    const key=place()?stop+shown.join():'';
    if(key!==drawn){
      drawn=key;
@@ -5901,10 +5910,11 @@ const playGuide=(()=>{
 const surface=$('play');
 surface.addEventListener('pointerdown',e=>{
  if(e.target.closest('#footer,button')||(!['wash','rainbow'].includes(game?.id)&&!e.target.closest('#canvas')))return;
- if(!instance?.direct||page!=='play'||nativePaused||settings.open||document.hidden||e.button!==0||!e.isPrimary||activeTouch)return;
+ if(!instance?.direct||page!=='play'||nativePaused||settings.open||document.hidden||e.button!==0||activeTouch&&(activeTouch.moved||e.timeStamp-activeTouch.at<350))return;
+ cancelStroke();
  playGuide.interrupt();
  e.preventDefault();surface.setPointerCapture(e.pointerId);
- const [x,y]=coords(e);activeTouch={id:e.pointerId,obj:instance,x,y,moved:false};
+ const [x,y]=coords(e);activeTouch={id:e.pointerId,obj:instance,x,y,at:e.timeStamp,moved:false};
  instance.down(x,y);
 });
 function traceSurface(e){
@@ -6099,6 +6109,32 @@ function quietOnContact(e){
  pauseIsland();
 }
 document.addEventListener('pointerdown',quietOnContact,true);
+const touches=new Map();let lastTap={};
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch')return;
+ if(e.isPrimary)touches.clear();
+ const on=e.target.closest('button,[data-hit],[data-art]');
+ for(const t of touches.values()){t.shared=true;if(on||e.timeStamp-t.at>350)t.on=null}
+ touches.set(e.pointerId,{on,x:e.clientX,y:e.clientY,at:e.timeStamp,shared:touches.size>0});
+},true);
+document.addEventListener('pointercancel',e=>touches.delete(e.pointerId),true);
+document.addEventListener('pointerup',e=>{
+ const t=touches.get(e.pointerId);touches.delete(e.pointerId);
+ if(!t?.shared||!t.on||Math.hypot(e.clientX-t.x,e.clientY-t.y)>30)return;
+ const up=e.timeStamp;
+ setTimeout(()=>{
+   if(lastTap.at>=up||!t.on.isConnected||t.on.disabled||t.on.closest('[inert]'))return;
+   if(t.on.closest(returns))pauseIsland();
+   lastTap={on:t.on,at:performance.now(),sent:true};
+   t.on.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX:t.x,clientY:t.y}));
+ },50);
+},true);
+document.addEventListener('click',e=>{
+ if(!e.isTrusted)return;
+ const on=e.target.closest('button,[data-hit],[data-art]');
+ if(lastTap.sent&&lastTap.on===on&&e.timeStamp-lastTap.at<400){e.preventDefault();e.stopImmediatePropagation();return}
+ lastTap={on,at:e.timeStamp};
+},true);
 document.addEventListener('keydown',quietOnContact,true);
 // When a keyboard user comes back, return focus to the previously chosen picture.
 document.addEventListener('click',e=>{
@@ -6175,12 +6211,12 @@ function chooseLanguage(lang,sample){
  if(!ending)clearTimeout(hintTimer);
  $('feedback').textContent='';render();playGuide.retarget();
  if(settings.open)settingContent();
- if(sample){if(page==='map')trip.greet('map');else playLine('hello',page==='audition'?'homeGreeting':null,'chime')}
  if(page==='map'||page==='plaza'){
    for(const node of all('.speakHere'))node.classList.remove('speakHere');
-
  }
+ if(sample){if(page==='map')trip.greet('map');else playLine('hello',page==='audition'?'homeGreeting':null,'chime')}
 }
+for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
 all('[data-lang]').forEach(b=>b.onclick=()=>chooseLanguage(b.dataset.lang,false));
 all('[data-choice]').forEach(b=>b.onclick=()=>chooseLanguage(b.dataset.choice,true));
 const hold=$('unlock');
@@ -6330,9 +6366,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 <div id="web-install" role="dialog" aria-modal="true" aria-labelledby="web-install-title" hidden><div>
   <img src="icon-180.png" alt="">
-  <h1 id="web-install-title">Play Island sa iPad</h1>
+  <h1 id="web-install-title">Play Island</h1>
   <ol>
-    <li>Sa Safari, pindutin ang <b>Share</b>.</li>
+    <li>Sa Safari, pindutin ang <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9H6v12h12V9h-2M12 15V3M8 6.500L12 2.500l4 4"/></svg>.</li>
     <li>Piliin ang <b>View More</b> kung kailangan, tapos <b>Add to Home Screen</b>.</li>
     <li>Pindutin ang <b>Add</b>.</li>
     <li>Buksan ang <b>Play Island</b> sa Home Screen.</li>
@@ -6371,7 +6407,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const note=document.getElementById('cache-note');
     // New versions arrive on their own: at once if nobody is playing, otherwise after a break.
     // Refresh only when the saved copy is a different version, and once per app session at most.
-    const build='1.12',mark='play-island:refreshed';
+    const build='1.13',mark='play-island:refreshed';
     let newer=false,leftAt=0;
     const refresh=()=>{
       try{if(sessionStorage.getItem(mark))return;sessionStorage.setItem(mark,build)}catch{return}
