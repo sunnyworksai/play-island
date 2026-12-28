@@ -1,6 +1,6 @@
 // The preview is local. Keep this cache confined to the scope which installed it.
 const PREFIX='play-island-private:'+self.registration.scope+':';
-const CACHE=PREFIX+'42b06fe6ee6f';
+const CACHE=PREFIX+'8a2d5f4dcfe7';
 const FILES=['index.html','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(CACHE);
@@ -21,4 +21,4 @@ self.addEventListener('fetch',event=>{
  event.respondWith(caches.open(CACHE).then(c=>c.match(url.href)).then(hit=>hit||fetch(req)));
 });
 // Lets an open page check whether this is really a different version.
-self.addEventListener('message',event=>{if(event.data==='play-island-version')event.ports[0]?.postMessage('1.11')});
+self.addEventListener('message',event=>{if(event.data==='play-island-version')event.ports[0]?.postMessage('1.12')});
